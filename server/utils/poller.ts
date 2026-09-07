@@ -3,6 +3,9 @@ import { notifyAvailable, notifyReportReply } from "./discord";
 import { getSeerrIssue, getSeerrMediaDetails, getSeerrMediaTitle, getSeerrRequests } from "./seerr";
 import { readStore, writeStore, type TrackedRequest } from "./store";
 
+const REPORT_CHECK_INTERVAL = 4 * 60 * 60 * 1000;
+let lastReportCheckAt = 0;
+
 function isAvailable(request: Record<string, any>, is4k = false) {
   const status = is4k ? request.media?.status4k : request.media?.status;
   return Number(status) === 5 || String(status).toLowerCase() === "available";
@@ -41,7 +44,7 @@ async function importRequest(
   };
 }
 
-export async function pollFulfilledRequests() {
+export async function pollFulfilledRequests(forceReportCheck = false) {
   const store = await readStore();
   if (!store.config) return {
     checked: 0,
@@ -121,48 +124,52 @@ export async function pollFulfilledRequests() {
     }
   }
 
-  for (const report of store.reports) {
-    try {
-      const issue = await getSeerrIssue(store.config, report.seerrIssueId);
-      const knownIds = new Set(report.knownCommentIds);
-      for (const comment of issue.comments ?? []) {
-        if (knownIds.has(comment.id)) continue;
-        if (!comment.message.trim() || !report.userId) {
-          report.knownCommentIds.push(comment.id);
-          knownIds.add(comment.id);
-          changed = true;
-          continue;
-        }
+  const shouldCheckReports = forceReportCheck || Date.now() - lastReportCheckAt >= REPORT_CHECK_INTERVAL;
+  if (shouldCheckReports) {
+    lastReportCheckAt = Date.now();
+    for (const report of store.reports) {
+      try {
+        const issue = await getSeerrIssue(store.config, report.seerrIssueId);
+        const knownIds = new Set(report.knownCommentIds);
+        for (const comment of issue.comments ?? []) {
+          if (knownIds.has(comment.id)) continue;
+          if (!comment.message.trim() || !report.userId) {
+            report.knownCommentIds.push(comment.id);
+            knownIds.add(comment.id);
+            changed = true;
+            continue;
+          }
 
-        const author = comment.user?.displayName
-          ?? comment.user?.username
-          ?? comment.user?.plexUsername;
-        try {
-          await notifyReportReply(
-            store.config,
-            report.userId,
-            report.title,
-            comment.message,
-            author,
-            report.posterPath,
-          );
-          report.knownCommentIds.push(comment.id);
-          knownIds.add(comment.id);
-          report.notificationError = undefined;
-          reportReplies += 1;
-          changed = true;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Discord rejected the report reply notification.";
-          report.notificationError = message.slice(0, 240);
-          notificationErrors.push(report.notificationError);
-          reportNotificationFailed += 1;
-          changed = true;
-          console.error(`ReelRelay could not deliver a reply for Seerr issue ${report.seerrIssueId}`, error);
-          break;
+          const author = comment.user?.displayName
+            ?? comment.user?.username
+            ?? comment.user?.plexUsername;
+          try {
+            await notifyReportReply(
+              store.config,
+              report.userId,
+              report.title,
+              comment.message,
+              author,
+              report.posterPath,
+            );
+            report.knownCommentIds.push(comment.id);
+            knownIds.add(comment.id);
+            report.notificationError = undefined;
+            reportReplies += 1;
+            changed = true;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : "Discord rejected the report reply notification.";
+            report.notificationError = message.slice(0, 240);
+            notificationErrors.push(report.notificationError);
+            reportNotificationFailed += 1;
+            changed = true;
+            console.error(`ReelRelay could not deliver a reply for Seerr issue ${report.seerrIssueId}`, error);
+            break;
+          }
         }
+      } catch (error) {
+        console.error(`ReelRelay could not check Seerr issue ${report.seerrIssueId}`, error);
       }
-    } catch (error) {
-      console.error(`ReelRelay could not check Seerr issue ${report.seerrIssueId}`, error);
     }
   }
 

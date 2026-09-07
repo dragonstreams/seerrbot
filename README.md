@@ -192,7 +192,7 @@ ReelRelay checks recent requests every two minutes. It tracks standard and 4K fu
 2. Select **Video**, **Audio**, **Subtitles**, or **Other** and describe the problem.
 3. Submit the command and confirm the issue appears in Seerr.
 4. Add a comment to the issue from the Seerr interface.
-5. Within two minutes, the Discord user who submitted the report should receive the reply by DM.
+5. Within four hours, the Discord user who submitted the report should receive the reply by DM. Selecting **Check now** on the dashboard checks report replies immediately.
 
 A title must already have a Seerr media record before an issue can be created. The configured Seerr account must have permission to create and view issues. Users must allow direct messages from the bot to receive replies.
 

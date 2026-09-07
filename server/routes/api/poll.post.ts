@@ -13,7 +13,7 @@ export default defineHandler(async (event) => {
   }
 
   try {
-    const result = await pollFulfilledRequests();
+    const result = await pollFulfilledRequests(true);
     const updates = [
       result.synced ? `synced ${result.synced} request${result.synced === 1 ? "" : "s"}` : "",
       result.notified ? `sent ${result.notified} notification${result.notified === 1 ? "" : "s"}` : "",
