@@ -30,7 +30,25 @@ export type TrackedRequest = {
   notificationError?: string;
 };
 
-type StoreData = { config?: ReelRelayConfig; requests: TrackedRequest[] };
+export type TrackedReport = {
+  id: string;
+  seerrIssueId: number;
+  mediaId: number;
+  mediaType: "movie" | "tv";
+  issueType: number;
+  title: string;
+  posterPath?: string;
+  userId: string;
+  createdAt: string;
+  knownCommentIds: number[];
+  notificationError?: string;
+};
+
+type StoreData = {
+  config?: ReelRelayConfig;
+  requests: TrackedRequest[];
+  reports: TrackedReport[];
+};
 
 const dataDirectory = process.env.REELRELAY_DATA_DIR || join(process.cwd(), ".data");
 const storePath = join(dataDirectory, "reelrelay.enc");
@@ -58,9 +76,14 @@ export async function readStore(): Promise<StoreData> {
       decipher.update(Buffer.from(raw.data, "base64")),
       decipher.final(),
     ]).toString("utf8");
-    return JSON.parse(plain);
+    const value = JSON.parse(plain) as Partial<StoreData>;
+    return {
+      ...value,
+      requests: value.requests ?? [],
+      reports: value.reports ?? [],
+    };
   } catch {
-    return { requests: [] };
+    return { requests: [], reports: [] };
   }
 }
 

@@ -17,7 +17,9 @@ export default defineHandler(async (event) => {
     const updates = [
       result.synced ? `synced ${result.synced} request${result.synced === 1 ? "" : "s"}` : "",
       result.notified ? `sent ${result.notified} notification${result.notified === 1 ? "" : "s"}` : "",
+      result.reportReplies ? `sent ${result.reportReplies} report repl${result.reportReplies === 1 ? "y" : "ies"}` : "",
       result.notificationFailed ? `${result.notificationFailed} Discord notification${result.notificationFailed === 1 ? "" : "s"} failed` : "",
+      result.reportNotificationFailed ? `${result.reportNotificationFailed} report repl${result.reportNotificationFailed === 1 ? "y" : "ies"} failed` : "",
     ].filter(Boolean);
     const failureDetail = result.notificationErrors[0];
     return {

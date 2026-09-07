@@ -39,7 +39,7 @@ export function StatusOverview({ config, requests, counts, onRefresh }: Props) {
         throw new Error(data.statusMessage ?? data.message ?? data.error?.message ?? `Status check failed (${response.status})`);
       }
       await onRefresh();
-      if (data.notificationFailed) toast.error(data.message, { duration: 9000 });
+      if (data.notificationFailed || data.reportNotificationFailed) toast.error(data.message, { duration: 9000 });
       else toast.success(data.message);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Status check failed");

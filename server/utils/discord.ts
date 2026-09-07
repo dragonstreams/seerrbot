@@ -61,6 +61,24 @@ export async function registerCommands(config: ReelRelayConfig) {
         description: "Request a movie or TV series in 4K from Seerr",
         options,
       },
+      {
+        name: "seerrreport",
+        description: "Report a problem with a movie or TV series",
+        options: [
+          { name: "title", description: "Start typing a title", type: 3, required: true, autocomplete: true },
+          { name: "type", description: "Movie or TV series", type: 3, required: true, choices: [
+            { name: "Movie", value: "movie" },
+            { name: "TV series", value: "tv" },
+          ] },
+          { name: "problem", description: "What kind of problem is this?", type: 3, required: true, choices: [
+            { name: "Video", value: "1" },
+            { name: "Audio", value: "2" },
+            { name: "Subtitles", value: "3" },
+            { name: "Other", value: "4" },
+          ] },
+          { name: "details", description: "Describe the problem", type: 3, required: true, max_length: 1000 },
+        ],
+      },
     ]),
   });
 }
@@ -88,6 +106,30 @@ export async function editInteractionResponse(
   if (!response.ok) {
     throw new Error(`Discord could not update the command response (${response.status}).`);
   }
+}
+
+export async function notifyReportReply(
+  config: ReelRelayConfig,
+  userId: string,
+  title: string,
+  message: string,
+  author?: string,
+  posterPath?: string,
+) {
+  const directMessage = await discordFetch<{ id: string }>(config, "/users/@me/channels", {
+    method: "POST",
+    body: JSON.stringify({ recipient_id: userId }),
+  });
+  await discordFetch(config, `/channels/${directMessage.id}/messages`, {
+    method: "POST",
+    body: JSON.stringify({
+      content: `💬 **New reply to your ${title} report**${author ? ` from **${author}**` : ""}:\n${message.slice(0, 1500)}`,
+      allowed_mentions: { parse: [] },
+      embeds: posterPath
+        ? [{ image: { url: `https://image.tmdb.org/t/p/w500${posterPath}` } }]
+        : [],
+    }),
+  });
 }
 
 export async function notifyAvailable(

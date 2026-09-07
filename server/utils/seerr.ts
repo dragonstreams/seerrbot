@@ -7,6 +7,18 @@ export type SeerrSearchResult = {
   year?: string;
 };
 
+export type SeerrIssueComment = {
+  id: number;
+  message: string;
+  user?: { id?: number; displayName?: string; username?: string; plexUsername?: string };
+};
+
+export type SeerrIssue = {
+  id: number;
+  issueType: number;
+  comments?: SeerrIssueComment[];
+};
+
 function baseUrl(config: ReelRelayConfig) {
   return config.seerrUrl.replace(/\/$/, "");
 }
@@ -95,6 +107,22 @@ export async function getSeerrRequests(config: ReelRelayConfig) {
   return seerrFetch<{ results?: Array<Record<string, any>> }>(config, "/api/v1/request?take=100&skip=0&sort=added");
 }
 
+export async function createSeerrIssue(
+  config: ReelRelayConfig,
+  mediaId: number,
+  issueType: number,
+  message: string,
+) {
+  return seerrFetch<SeerrIssue>(config, "/api/v1/issue", {
+    method: "POST",
+    body: JSON.stringify({ mediaId, issueType, message }),
+  });
+}
+
+export async function getSeerrIssue(config: ReelRelayConfig, issueId: number) {
+  return seerrFetch<SeerrIssue>(config, `/api/v1/issue/${issueId}`);
+}
+
 export async function getSeerrMediaDetails(
   config: ReelRelayConfig,
   mediaType: "movie" | "tv",
@@ -105,6 +133,7 @@ export async function getSeerrMediaDetails(
     name?: string;
     posterPath?: string;
     mediaInfo?: {
+      id?: number;
       status?: number | string;
       status4k?: number | string;
     };

@@ -2,24 +2,19 @@
 
 ReelRelay is a self-hosted Discord bot and web dashboard for submitting movie and TV requests to [Seerr](https://github.com/seerr-team/seerr). It signs in using a Seerr username and password, so a Seerr API key is not required.
 
-When someone uses `/seerr` or `/seerr4k`, ReelRelay:
-
-1. searches Seerr and displays matching titles through Discord autocomplete;
-2. checks the standard or 4K availability status for the selected title;
-3. reports when the requested version is already available;
-4. otherwise shows the poster and asks the user to confirm;
-5. submits the confirmed standard or 4K request to Seerr; and
-6. checks Seerr every two minutes, notifying the requester when that version becomes available.
+When someone uses `/seerr` or `/seerr4k`, ReelRelay searches Seerr, checks availability, confirms the selection, submits the request, and notifies the requester when it is ready. The `/seerrreport` command submits media issues to Seerr and privately delivers new replies to the Discord user who reported them.
 
 ## Features
 
 - Discord `/seerr` command for standard movie and TV requests
 - Discord `/seerr4k` command for 4K movie and TV requests
+- Discord `/seerrreport` command with Video, Audio, Subtitles, and Other categories
 - Search autocomplete and poster previews
 - Separate standard and 4K availability checks before confirmation and submission
 - Confirmation button to prevent accidental requests
-- Automatic Seerr fulfillment polling
-- Notification in the original Discord channel, with DM fallback
+- Automatic Seerr fulfillment and report-reply polling
+- Request notification in the original Discord channel, with DM fallback
+- Private Discord DMs for new replies to submitted Seerr reports
 - Web dashboard for setup, connection tests, request history, and manual polling
 - Encrypted local storage for credentials and tracked requests
 - Docker image and GitHub Actions workflow for production deployment
@@ -173,7 +168,7 @@ After saving the setup:
    ```
 
 6. Save the endpoint and wait for Discord's verification to succeed.
-7. Return to ReelRelay and select **Publish /seerr + /seerr4k**.
+7. Return to ReelRelay and select **Publish Discord commands** to register `/seerr`, `/seerr4k`, and `/seerrreport`.
 
 The public hostname must use HTTPS and must be reachable by Discord. A local development server requires a secure public tunnel if you want to test live Discord interactions.
 
@@ -190,6 +185,16 @@ In the configured Discord server:
 7. Confirm that the request appears in Seerr with the expected 4K setting and on the ReelRelay dashboard.
 
 ReelRelay checks recent requests every two minutes. It tracks standard and 4K fulfillment independently. When Seerr marks the requested version as available, the bot attempts to notify the user in the original channel. If channel delivery fails, it attempts a direct message. The dashboard records failed notification attempts.
+
+### Test the report flow
+
+1. Enter `/seerrreport` and choose a movie or TV series from autocomplete.
+2. Select **Video**, **Audio**, **Subtitles**, or **Other** and describe the problem.
+3. Submit the command and confirm the issue appears in Seerr.
+4. Add a comment to the issue from the Seerr interface.
+5. Within two minutes, the Discord user who submitted the report should receive the reply by DM.
+
+A title must already have a Seerr media record before an issue can be created. The configured Seerr account must have permission to create and view issues. Users must allow direct messages from the bot to receive replies.
 
 ## Deploying from GitHub Container Registry
 
@@ -241,7 +246,7 @@ Without the `/data` volume, credentials and request history are lost whenever Bu
 5. Deploy and open the Bunny-provided public hostname.
 6. Complete the ReelRelay setup page.
 7. Configure Discord's interactions endpoint using the Bunny hostname.
-8. Invite the bot, test the connection, and publish `/seerr` and `/seerr4k`.
+8. Invite the bot, test the connection, and publish the Discord commands.
 
 ## Configuration and persistent data
 
@@ -284,11 +289,18 @@ For predictable rollbacks, deploy an immutable `sha-COMMIT` or version tag rathe
 - Confirm that the Application ID and Public Key belong to the same Discord application.
 - Check that your reverse proxy forwards POST requests and does not alter the request body; Discord signatures are verified against the exact raw body.
 
-### `/seerr` or `/seerr4k` does not appear
+### A Discord command does not appear
 
 - Confirm the bot has been invited to the configured server.
-- Use **Test connection**, then **Publish /seerr + /seerr4k** again.
+- Use **Test connection**, then **Publish Discord commands** again.
 - Verify that the Server ID is correct. Server commands normally appear quickly; global commands can take longer.
+
+### Report replies are not delivered
+
+- Confirm the reply was added as a comment on the matching issue in Seerr.
+- Confirm the configured Seerr account can view that issue and its comments.
+- Ensure the reporting Discord user permits direct messages from the bot.
+- Keep the `/data` volume attached so ReelRelay retains the issue-to-user mapping.
 
 ### A 4K request fails
 

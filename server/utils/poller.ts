@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { notifyAvailable } from "./discord";
-import { getSeerrMediaDetails, getSeerrMediaTitle, getSeerrRequests } from "./seerr";
+import { notifyAvailable, notifyReportReply } from "./discord";
+import { getSeerrIssue, getSeerrMediaDetails, getSeerrMediaTitle, getSeerrRequests } from "./seerr";
 import { readStore, writeStore, type TrackedRequest } from "./store";
 
 function isAvailable(request: Record<string, any>, is4k = false) {
@@ -43,13 +43,23 @@ async function importRequest(
 
 export async function pollFulfilledRequests() {
   const store = await readStore();
-  if (!store.config) return { checked: 0, synced: 0, notified: 0, notificationFailed: 0, notificationErrors: [] as string[] };
+  if (!store.config) return {
+    checked: 0,
+    synced: 0,
+    notified: 0,
+    notificationFailed: 0,
+    reportReplies: 0,
+    reportNotificationFailed: 0,
+    notificationErrors: [] as string[],
+  };
 
   const remote = await getSeerrRequests(store.config);
   const remoteRequests = remote.results ?? [];
   let synced = 0;
   let notified = 0;
   let notificationFailed = 0;
+  let reportReplies = 0;
+  let reportNotificationFailed = 0;
   const notificationErrors: string[] = [];
   let changed = false;
 
@@ -111,6 +121,59 @@ export async function pollFulfilledRequests() {
     }
   }
 
+  for (const report of store.reports) {
+    try {
+      const issue = await getSeerrIssue(store.config, report.seerrIssueId);
+      const knownIds = new Set(report.knownCommentIds);
+      for (const comment of issue.comments ?? []) {
+        if (knownIds.has(comment.id)) continue;
+        if (!comment.message.trim() || !report.userId) {
+          report.knownCommentIds.push(comment.id);
+          knownIds.add(comment.id);
+          changed = true;
+          continue;
+        }
+
+        const author = comment.user?.displayName
+          ?? comment.user?.username
+          ?? comment.user?.plexUsername;
+        try {
+          await notifyReportReply(
+            store.config,
+            report.userId,
+            report.title,
+            comment.message,
+            author,
+            report.posterPath,
+          );
+          report.knownCommentIds.push(comment.id);
+          knownIds.add(comment.id);
+          report.notificationError = undefined;
+          reportReplies += 1;
+          changed = true;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Discord rejected the report reply notification.";
+          report.notificationError = message.slice(0, 240);
+          notificationErrors.push(report.notificationError);
+          reportNotificationFailed += 1;
+          changed = true;
+          console.error(`ReelRelay could not deliver a reply for Seerr issue ${report.seerrIssueId}`, error);
+          break;
+        }
+      }
+    } catch (error) {
+      console.error(`ReelRelay could not check Seerr issue ${report.seerrIssueId}`, error);
+    }
+  }
+
   if (changed) await writeStore(store);
-  return { checked: remoteRequests.length, synced, notified, notificationFailed, notificationErrors };
+  return {
+    checked: remoteRequests.length,
+    synced,
+    notified,
+    notificationFailed,
+    reportReplies,
+    reportNotificationFailed,
+    notificationErrors,
+  };
 }
