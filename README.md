@@ -28,7 +28,8 @@ Before installing ReelRelay, you need:
 - a Seerr local username/email and password that can create requests;
 - a Discord account with permission to add applications to the target server;
 - a publicly reachable HTTPS URL for production Discord interactions;
-- Node.js 22 and npm for a source installation, **or** Docker for a container installation.
+- Node.js 22.12 or newer and npm for a source installation, **or** Docker for a container installation;
+- outbound HTTPS and WebSocket access to Discord from the ReelRelay server.
 
 > ReelRelay uses Seerr's username/password login endpoint. An account that can only sign in through an external identity provider may not work unless it also has local credentials.
 
@@ -55,7 +56,9 @@ Before installing ReelRelay, you need:
 5. Store the bot token securely. Do not commit it to Git or expose it in browser-side code.
 6. In Discord, enable **Developer Mode** under **User Settings → Advanced**. Right-click the server where the bot will run, select **Copy Server ID**, and save the value.
 
-No privileged gateway intents are required. ReelRelay receives commands over Discord's HTTP interactions endpoint rather than a persistent gateway connection.
+No privileged Gateway intents are required. ReelRelay maintains a persistent Discord Gateway connection to show the bot as **online**, while commands continue to use Discord's HTTP interactions endpoint. Keep the interactions URL configured.
+
+The Gateway starts automatically using the saved bot token, reconnects after network interruptions, and picks up token changes within 30 seconds of saving setup. It disconnects when the server shuts down. If the bot remains offline, check the saved token and outbound WebSocket connectivity; server logs show connection and login failures without exposing the token. Keep only one deployed instance running.
 
 ## 3. Install ReelRelay
 
