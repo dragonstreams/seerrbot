@@ -2,19 +2,19 @@
 
 ReelRelay is a self-hosted Discord bot and web dashboard for submitting movie and TV requests to [Seerr](https://github.com/seerr-team/seerr). It signs in using a Seerr username and password, so a Seerr API key is not required.
 
-When someone uses `/seerr` or `/seerr4k`, ReelRelay searches Seerr, checks availability, confirms the selection, submits the request, and notifies the requester when it is ready. The `/seerrreport` command submits media issues to Seerr and privately delivers new replies to the Discord user who reported them.
+When someone uses `/seerr` or `/seerr4k`, ReelRelay searches Seerr, checks availability, confirms the selection, submits the request, and notifies the requester when it is ready. The `/seerrreport` command opens a form and posts the report to Discord channel `1583620232843497712`.
 
 ## Features
 
 - Discord `/seerr` command for standard movie and TV requests
 - Discord `/seerr4k` command for 4K movie and TV requests
-- Discord `/seerrreport` command with Video, Audio, Subtitles, and Other categories
+- Discord `/seerrreport` form for media name, resolution, and issue description
 - Search autocomplete and poster previews
 - Separate standard and 4K availability checks before confirmation and submission
 - Confirmation button to prevent accidental requests
-- Automatic Seerr fulfillment and report-reply polling
+- Automatic Seerr fulfillment polling and reply polling for previously tracked Seerr issues
 - Request notification in the original Discord channel, with DM fallback
-- Private Discord DMs for new replies to submitted Seerr reports
+- Private Discord DMs for new replies to previously tracked Seerr issues
 - Web dashboard for setup, connection tests, request history, and manual polling
 - Encrypted local storage for credentials and tracked requests
 - Docker image and GitHub Actions workflow for production deployment
@@ -191,13 +191,12 @@ ReelRelay checks recent requests every two minutes. It tracks standard and 4K fu
 
 ### Test the report flow
 
-1. Enter `/seerrreport` and choose a movie or TV series from autocomplete.
-2. Select **Video**, **Audio**, **Subtitles**, or **Other** and describe the problem.
-3. Submit the command and confirm the issue appears in Seerr.
-4. Add a comment to the issue from the Seerr interface.
-5. Within four hours, the Discord user who submitted the report should receive the reply by DM. Selecting **Check now** on the dashboard checks report replies immediately.
+1. After deploying the update, select **Publish Discord commands** again to remove the old `/seerrreport` options.
+2. Ensure the bot has **View Channel** and **Send Messages** permissions in channel `1583620232843497712`.
+3. Run `/seerrreport`, enter the movie or series name, choose **1080** or **4K**, and describe the issue in 500 characters or fewer.
+4. Submit the form. Verify that the bot posts all three fields in the report channel and confirms the submission privately.
 
-A title must already have a Seerr media record before an issue can be created. The configured Seerr account must have permission to create and view issues. Users must allow direct messages from the bot to receive replies.
+New reports go to Discord only. Previously tracked Seerr issues can still generate reply DMs.
 
 ## Deploying from GitHub Container Registry
 

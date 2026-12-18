@@ -1,15 +1,39 @@
 import { defineHandler } from "nitro";
 import { createError, getRequestHeaders, readRawBody } from "nitro/h3";
-import { editInteractionResponse, verifyDiscordRequest } from "../../../utils/discord";
-import { createSeerrIssue, createSeerrRequest, getSeerrMediaDetails, searchSeerr } from "../../../utils/seerr";
+import { editInteractionResponse, postMediaReport, verifyDiscordRequest } from "../../../utils/discord";
+import { createSeerrRequest, getSeerrMediaDetails, searchSeerr } from "../../../utils/seerr";
 import { readStore, writeStore, type ReelRelayConfig } from "../../../utils/store";
 
 const response = (data: Record<string, unknown>, type = 4) => ({ type, data });
-const issueTypeLabels: Record<number, string> = {
-  1: "Video",
-  2: "Audio",
-  3: "Subtitles",
-  4: "Other",
+const reportModalId = "reelrelay_report";
+const reportIssueLimit = 500;
+const reportTitleLimit = 200;
+const reportModal = {
+  custom_id: reportModalId,
+  title: "Report a media issue",
+  components: [
+    {
+      type: 18,
+      label: "Movie/Series name",
+      component: { type: 4, custom_id: "title", style: 1, required: true, max_length: reportTitleLimit },
+    },
+    {
+      type: 18,
+      label: "Resolution",
+      component: {
+        type: 3,
+        custom_id: "resolution",
+        required: true,
+        options: [{ label: "1080", value: "1080" }, { label: "4K", value: "4K" }],
+      },
+    },
+    {
+      type: 18,
+      label: "Issue",
+      description: "Describe the problem in 500 characters or fewer.",
+      component: { type: 4, custom_id: "issue", style: 2, required: true, max_length: reportIssueLimit },
+    },
+  ],
 };
 
 function posterUrl(path?: string) {
@@ -142,64 +166,23 @@ async function submitConfirmedRequest(
 
 async function submitReport(
   config: ReelRelayConfig,
-  interaction: any,
-  rawValue: string,
-  mediaType: "movie" | "tv" | undefined,
-  issueType: number,
-  reportMessage: string,
+  token: string,
+  title: string,
+  resolution: "1080" | "4K",
+  issue: string,
 ) {
+  let confirmation = "Your report was posted. Thank you!";
   try {
-    if (!issueTypeLabels[issueType] || !reportMessage.trim()) {
-      throw new Error("Choose a problem type and describe what is wrong.");
-    }
-
-    const encoded = rawValue.match(/^(movie|tv):(\d+):(.+)$/);
-    const picked = encoded
-      ? { mediaType: encoded[1] as "movie" | "tv", id: Number(encoded[2]), title: encoded[3] }
-      : (await searchSeerr(config, rawValue, mediaType))[0];
-    if (!picked) {
-      throw new Error(`I couldn't find ${rawValue}. Try a more specific title.`);
-    }
-
-    const details = await getSeerrMediaDetails(config, picked.mediaType, picked.id);
-    const seerrMediaId = details.mediaInfo?.id;
-    if (!seerrMediaId) {
-      throw new Error("That title is not in Seerr yet, so a report cannot be created for it.");
-    }
-
-    const issue = await createSeerrIssue(config, seerrMediaId, issueType, reportMessage.trim());
-    const title = details.title ?? details.name ?? picked.title;
-    const store = await readStore();
-    store.reports.push({
-      id: crypto.randomUUID(),
-      seerrIssueId: issue.id,
-      mediaId: picked.id,
-      mediaType: picked.mediaType,
-      issueType,
-      title,
-      posterPath: details.posterPath,
-      userId: interaction.member?.user?.id ?? interaction.user?.id,
-      createdAt: new Date().toISOString(),
-      knownCommentIds: (issue.comments ?? []).map((comment) => comment.id),
-    });
-    await writeStore(store);
-    await editInteractionResponse(
-      config.discordApplicationId,
-      interaction.token,
-      `✅ Your **${issueTypeLabels[issueType]}** report for **${title}** was submitted to Seerr. I'll DM you when someone replies.`,
-      posterUrl(details.posterPath),
-    );
+    await postMediaReport(config, title, resolution, issue);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    try {
-      await editInteractionResponse(
-        config.discordApplicationId,
-        interaction.token,
-        `I couldn't submit that report: ${message}`,
-      );
-    } catch (replyError) {
-      console.error("ReelRelay could not complete the Discord report interaction", replyError);
-    }
+    console.error("ReelRelay could not post the Discord report", error);
+    confirmation = "I couldn't post your report. Please try again or contact a server admin.";
+  }
+
+  try {
+    await editInteractionResponse(config.discordApplicationId, token, confirmation);
+  } catch (error) {
+    console.error("ReelRelay could not complete the Discord report interaction", error);
   }
 }
 
@@ -233,11 +216,26 @@ export default defineHandler(async (event) => {
     return response({ content: "Submitting request…", components: [] }, 7);
   }
 
+  if (interaction.type === 5 && interaction.data?.custom_id === reportModalId) {
+    const labels: { component?: { custom_id: string; value?: string; values?: string[] } }[] = interaction.data.components;
+    const title = labels.find(({ component }) => component?.custom_id === "title")?.component?.value ?? "";
+    const resolution = labels.find(({ component }) => component?.custom_id === "resolution")?.component?.values?.[0];
+    const issue = labels.find(({ component }) => component?.custom_id === "issue")?.component?.value ?? "";
+
+    if (!title.trim() || title.length > reportTitleLimit || (resolution !== "1080" && resolution !== "4K")) {
+      return response({ content: "Enter the movie or series name and select 1080 or 4K.", flags: 64 });
+    }
+    if (!issue.trim() || issue.length > reportIssueLimit) {
+      return response({ content: `Describe the issue in 1–${reportIssueLimit} characters.`, flags: 64 });
+    }
+
+    event.waitUntil(submitReport(store.config, interaction.token, title.trim(), resolution, issue.trim()));
+    return response({ flags: 64 }, 5);
+  }
+
   const options = interaction.data?.options ?? [];
   const titleOption = options.find((item: any) => item.name === "title");
   const typeOption = options.find((item: any) => item.name === "type");
-  const problemOption = options.find((item: any) => item.name === "problem");
-  const detailsOption = options.find((item: any) => item.name === "details");
   const mediaType = typeOption?.value as "movie" | "tv" | undefined;
 
   if (interaction.type === 4) {
@@ -259,23 +257,13 @@ export default defineHandler(async (event) => {
     return response({ content: "That command is not supported.", flags: 64 });
   }
 
-  const rawValue = String(titleOption?.value ?? "");
-  if (commandName === "seerrreport") {
-    void submitReport(
-      store.config,
-      interaction,
-      rawValue,
-      mediaType,
-      Number(problemOption?.value),
-      String(detailsOption?.value ?? ""),
-    );
-    return response({ flags: 64 }, 5);
-  }
+  if (commandName === "seerrreport") return response(reportModal, 9);
 
   if (commandName !== "seerr" && commandName !== "seerr4k") {
     return response({ content: "That command is not supported.", flags: 64 });
   }
 
+  const rawValue = String(titleOption?.value ?? "");
   void prepareRequest(store.config, interaction, rawValue, mediaType, commandName === "seerr4k");
   return response({ flags: 64 }, 5);
 });

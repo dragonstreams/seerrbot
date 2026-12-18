@@ -1,4 +1,5 @@
 import { createPublicKey, verify } from "node:crypto";
+import { escapeMarkdown, MessageFlags } from "discord.js";
 import type { ReelRelayConfig } from "./store";
 
 export function verifyDiscordRequest(publicKey: string, signature: string, timestamp: string, body: string) {
@@ -63,23 +64,20 @@ export async function registerCommands(config: ReelRelayConfig) {
       },
       {
         name: "seerrreport",
-        description: "Report a problem with a movie or TV series",
-        options: [
-          { name: "title", description: "Start typing a title", type: 3, required: true, autocomplete: true },
-          { name: "type", description: "Movie or TV series", type: 3, required: true, choices: [
-            { name: "Movie", value: "movie" },
-            { name: "TV series", value: "tv" },
-          ] },
-          { name: "problem", description: "What kind of problem is this?", type: 3, required: true, choices: [
-            { name: "Video", value: "1" },
-            { name: "Audio", value: "2" },
-            { name: "Subtitles", value: "3" },
-            { name: "Other", value: "4" },
-          ] },
-          { name: "details", description: "Describe the problem", type: 3, required: true, max_length: 1000 },
-        ],
+        description: "Open a form to report a problem with a movie or TV series",
       },
     ]),
+  });
+}
+
+export async function postMediaReport(config: ReelRelayConfig, title: string, resolution: "1080" | "4K", issue: string) {
+  await discordFetch(config, "/channels/1583620232843497712/messages", {
+    method: "POST",
+    body: JSON.stringify({
+      content: `**New media report**\n**Movie/Series name:** ${escapeMarkdown(title)}\n**Resolution:** ${resolution}\n**Issue:**\n${escapeMarkdown(issue)}`,
+      allowed_mentions: { parse: [] },
+      flags: MessageFlags.SuppressEmbeds,
+    }),
   });
 }
 
