@@ -1,8 +1,8 @@
 # Working restore point
 
-- **Verified application commit:** `cf19d97791c4385e4bbc7fb6f0c69b371620cc1f`
-- **Verification:** Production build completed successfully for the React client and Nitro server.
-- **Scope:** Build verification only; external-service connectivity was not tested.
-- **Working tree at verification:** Clean, with no uncommitted changes.
+- **Application commit:** `ec56fe168ea82630883f12f7ddfc936a63dec04f`
+- **Included change:** `/seerrreport` opens the report form without slash-command options and posts submissions to Discord channel `1583620232843497712`.
+- **Verification:** The React client and Nitro server production builds passed for this version. Live Discord registration and delivery were not tested.
+- **Working tree before recording:** Clean, with no uncommitted changes.
 
-Use the verified application commit above when restoring this version. This record does not change application code.
+Use the application commit above when restoring this version. This record does not change application code. After deploying the restored version, republish Discord commands if Discord is still showing the old `/seerrreport` options.
