@@ -70,11 +70,17 @@ export async function registerCommands(config: ReelRelayConfig) {
   });
 }
 
-export async function postMediaReport(config: ReelRelayConfig, title: string, resolution: "1080" | "4K", issue: string) {
+export async function postMediaReport(
+  config: ReelRelayConfig,
+  reporterId: string,
+  title: string,
+  resolution: "1080" | "4K",
+  issue: string,
+) {
   await discordFetch(config, "/channels/1583620232843497712/messages", {
     method: "POST",
     body: JSON.stringify({
-      content: `**New media report**\n**Movie/Series name:** ${escapeMarkdown(title)}\n**Resolution:** ${resolution}\n**Issue:**\n${escapeMarkdown(issue)}`,
+      content: `**New media report**\n**Reported by:** <@${reporterId}>\n**Movie/Series name:** ${escapeMarkdown(title)}\n**Resolution:** ${resolution}\n**Issue:**\n${escapeMarkdown(issue)}`,
       allowed_mentions: { parse: [] },
       flags: MessageFlags.SuppressEmbeds,
     }),

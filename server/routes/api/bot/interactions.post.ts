@@ -167,13 +167,14 @@ async function submitConfirmedRequest(
 async function submitReport(
   config: ReelRelayConfig,
   token: string,
+  reporterId: string,
   title: string,
   resolution: "1080" | "4K",
   issue: string,
 ) {
   let confirmation = "Your report was posted. Thank you!";
   try {
-    await postMediaReport(config, title, resolution, issue);
+    await postMediaReport(config, reporterId, title, resolution, issue);
   } catch (error) {
     console.error("ReelRelay could not post the Discord report", error);
     confirmation = "I couldn't post your report. Please try again or contact a server admin.";
@@ -229,7 +230,8 @@ export default defineHandler(async (event) => {
       return response({ content: `Describe the issue in 1–${reportIssueLimit} characters.`, flags: 64 });
     }
 
-    event.waitUntil(submitReport(store.config, interaction.token, title.trim(), resolution, issue.trim()));
+    const reporterId = interaction.member?.user?.id ?? interaction.user.id;
+    event.waitUntil(submitReport(store.config, interaction.token, reporterId, title.trim(), resolution, issue.trim()));
     return response({ flags: 64 }, 5);
   }
 
